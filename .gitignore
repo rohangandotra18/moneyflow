@@ -1,0 +1,21 @@
+# Python
+.venv/
+.venv-win/
+__pycache__/
+*.pyc
+.pytest_cache/
+# Made by build.sh and build_windows.ps1
+build/
+dist/
+MoneyFlow.spec
+# Too large for GitHub (see "Build it from this repository" in the README)
+vendor/
+moneyflow/data/starter.db.xz
+# Local files
+.DS_Store
+.claude/
+.env
+settings.json
+*.db
+*.db-wal
+*.db-shm
