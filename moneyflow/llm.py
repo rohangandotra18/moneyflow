@@ -1,5 +1,5 @@
 """The built-in AI model. Runs only on this computer, cannot run commands, and is never a source of numbers."""
-import atexit, json, os, re, secrets, socket, subprocess, sys, threading, time
+import math, atexit, json, os, re, secrets, socket, subprocess, sys, threading, time
 import requests
 from . import config, db, economy, sources
 
@@ -1344,15 +1344,80 @@ def _view(text, subject, market):
     return {"good": "positive", "bad": "negative", "none": "neutral"}[r["view"]]
 
 
+# Two ways of asking what a post makes of a company, sector or technology. How sure the AI is of each answer is averaged (see _lean).
+CLAIM = """Here is one public post. Decide how it treats the SUBJECT: its products, service, prices, staff, conduct or prospects.
+
+1. claim: in at most 15 words, what the post says or implies about the SUBJECT itself. Write "nothing" if the name only appears as a place, a tool, a list entry, a figure of speech or a comparison, or if the feeling is about someone else.
+2. view: "good" for praise, enjoyment, being pleased with it, recommending it, a record, a success or good news for it. "bad" for a complaint, mockery, distrust, blame, or bad news for it. "none" for plain facts, questions, adverts, listings and mixed or unclear feelings.
+
+Examples with SUBJECT Acme, the company:
+"Just got the new Acme boots, can't wait to wear them" -> pleased with its boots, good
+"Finished the hiking series on Acme. Lovely scenery, great story" -> enjoyed its show, good
+"Acme's final drew 30 million viewers, a new record" -> set a record, good
+"Learned the Welsh word for owl thanks to Acme, quite proud" -> its lessons work, good
+"Acme put the price up again and dropped the one feature I used" -> costs more, removed a feature, bad
+"Three years on Acme and I still can't order a coffee in French" -> its lessons do not work, bad
+"Acme is being sued over faulty heaters" -> is being sued, bad
+"Acme moves its head office to Lyon" -> is moving office, none
+"Two men robbed a van full of Acme phones" -> nothing, none
+"Sat outside Acme with a great book, best afternoon in ages" -> nothing, none
+"I'm building an Acme-style app for chemistry" -> nothing, none
+"New on Acme this week: The Lighthouse, season 2" -> a listing, none"""
+REACT = """Read one public post and answer about the SUBJECT.
+If someone who works at the SUBJECT read this post, would they be glad, upset, or neither?
+glad: a customer likes, enjoys or recommends what the SUBJECT makes or does, or it did well.
+upset: the post complains about, mocks, blames or distrusts the SUBJECT, prefers a rival, or reports trouble for it.
+neither: the post is not really about the SUBJECT, or only states a fact, asks something, lists or sells something, or criticises somebody else.
+Most posts are neither."""
+
+
+def _sure(prompt, schema, field, options, max_tokens):
+    """The answer, and how likely the AI found each option of its last field, from 0 to 1."""
+    if not available():
+        raise RuntimeError("the built-in AI is off or not installed")
+    c = writer.post("/v1/chat/completions", {"messages": [{"role": "system", "content": SYSTEM}, {"role": "user", "content": prompt}], "temperature": 0, "max_tokens": max_tokens,
+                    "chat_template_kwargs": {"enable_thinking": False}, "logprobs": True, "top_logprobs": 12,
+                    "response_format": {"type": "json_schema", "json_schema": {"name": "out", "schema": schema}}})["choices"][0]
+    said, tokens = json.loads(c["message"]["content"]), c["logprobs"]["content"]
+    text, p = "", dict.fromkeys(options, 0.0)
+    for t in tokens:
+        if re.search(r'"%s"\s*:\s*"$' % field, text):          # this token starts the answer
+            for x in t["top_logprobs"]:
+                w = x["token"].strip(' "')
+                for o in options:
+                    if w and o.startswith(w):
+                        p[o] += math.exp(x["logprob"])
+            break
+        text += t["token"]
+    total = sum(p.values())
+    return said, {o: v / total for o, v in p.items()} if total else {o: float(o == said[field]) for o in options}
+
+
+def _lean(text, subject):
+    """Favorable, unfavorable or neither. One question needing both to say yes missed four of five favorable posts, so the two are weighed together."""
+    data = f"\n\nSUBJECT: {subject}\nDATA (the post): {json.dumps(text, ensure_ascii=False)}"
+    said, a = _sure(CLAIM + data, {"type": "object", "properties": {"claim": {"type": "string", "maxLength": 110}, "view": {"enum": ["good", "bad", "none"]}}, "required": ["claim", "view"]}, "view", ["good", "bad", "none"], 80)
+    if re.match(r"\W*(?:nothing|none)\b", said["claim"], re.I) or max(a["good"], a["bad"]) < .02:
+        return "neutral"                                       # by its own account the post says nothing about the subject
+    b = _sure(REACT + data, {"type": "object", "properties": {"reaction": {"enum": ["glad", "upset", "neither"]}}, "required": ["reaction"]}, "reaction", ["glad", "upset", "neither"], 20)[1]
+    good, bad = (a["good"] + b["glad"]) / 2, (a["bad"] + b["upset"]) / 2
+    return "positive" if good >= SURE and good > bad else "negative" if bad >= SURE and bad > good else "neutral"
+
+
+SURE = .5
+
+
 def tones(posts, subject, progress=lambda *_: None, market=False):
-    """Judge each post twice, with differently worded questions. Where the two agree on good or bad, that stands. Where only the second
-    sees an opinion, a third look must find the words in the post and agree that they are about the subject. An opinion must also pass _view,
-    which comes first because most posts hold none, so one question settles them."""
+    """Label each post. Posts about a company, sector or technology go to _lean. Posts about the whole economy are misread more often, so they
+    must pass three questions: _view, then two differently worded ones, and where only the second of those sees an opinion, a last look for the words."""
     from concurrent.futures import ThreadPoolExecutor
     done, op = [], ("positive", "negative")
     def one(p):
-        k = _view(p["text"], subject, market)
-        k = k if k in op and first(p) == k else "neutral"     # trusting the first look alone on praise was tried: it caught more, but on new companies most of it was wrong
+        if market:
+            k = _view(p["text"], subject, market)
+            k = k if k in op and first(p) == k else "neutral"
+        else:
+            k = _lean(p["text"], subject)
         done.append(1)
         progress(len(done), len(posts), "")
         return k

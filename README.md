@@ -18,7 +18,7 @@ To run it without building, use `.venv/bin/python app.py`. Without the starter f
 ## Use it
 
 1. Open `MoneyFlow.dmg` (`build.sh` makes it, see below) and drag MoneyFlow to Applications.
-2. Open it, type a contact email if you want the extra SEC data below, and click **Start**. The very first opening takes about 15 seconds, and the first run takes about three minutes for about 1,500 US companies plus foreign ones, because the app comes with their figures up to 30 December 2026 and only reads what was filed since. The longer after that date you install it, the more it has to read, up to about eleven minutes. You can set 20 to 3,000 companies in Settings.
+2. Open it, type a contact email if you want the extra SEC data below, and click **Start**. The very first opening takes about 15 seconds, and the first run takes about three minutes for about 1,500 US companies plus foreign ones, because the app comes with their figures up to 30 December 2026 and only reads what was filed since. Without a contact email it takes about seven minutes, because the app then has to ask the SEC about each company one by one. The longer after that date you install it, the more it has to read, up to about eleven minutes. You can set 20 to 3,000 companies in Settings.
 3. Type a company, sector or technology in the box at the top for a target report.
 
 **Reading the screen**
@@ -78,7 +78,7 @@ The **Predict** page gives the chance that something happens over a company's ne
 
 The Market page shows two measured indexes of the mood on the US economy: the San Francisco Fed's score of newspaper coverage and the University of Michigan's survey of households. The app does not judge posts about the whole economy unless you turn that on in Settings, because in a test about 1 in 3 of the opinions it counted was wrong.
 
-Every company report reads a sample of recent public posts (sector, technology and economy posts are misjudged too often, so they are read only if you turn that on in Settings or add saved posts), and the built-in AI marks each as favorable, unfavorable or no clear opinion. An opinion counts only if it passes a second, stricter check that it is really about the subject. If the first 48 posts hold some opinions but not enough, it reads up to 48 more. With fewer than 20 clear opinions, no tone is shown at all.
+Every company report reads a sample of recent public posts (sector, technology and economy posts are misjudged too often, so they are read only if you turn that on in Settings or add saved posts), and the built-in AI marks each as favorable, unfavorable or no clear opinion. It asks two differently worded questions about each post and counts an opinion when, weighed together, the answers lean clearly one way. On ten companies kept out of tuning it found 15 of 22 favorable posts and 49 of 73 unfavorable ones. Of the opinions it counted, 15 of 25 favorable and 49 of 57 unfavorable were right. Companies are searched by the names people use, such as Google rather than Alphabet. If the first 48 posts hold some opinions but not enough, it reads up to 48 more. With fewer than 20 clear opinions, no tone is shown at all.
 
 - **Read automatically:** Bluesky, Mastodon and Hacker News, which allow it.
 - **LinkedIn and X:** LinkedIn does not allow automated reading, and X only allows it for a fee. Paste posts, or add a spreadsheet of them, under **Your files**.

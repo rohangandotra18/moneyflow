@@ -36,7 +36,22 @@ def test_clean_drops_noise():
 
 def test_names_that_are_ordinary_words_use_the_stock_tag():
     n = lambda name, t: posts._names(Target("company", name, ticker=t))
-    assert n("Block, Inc.", "XYZ") == ["$XYZ"] and n("NIKE, Inc.", "NKE") == ["Nike"] and n("GENERAL MOTORS CO", "GM") == ["General Motors"]
+    assert n("AES CORP", "AES") == ["$AES"] and n("NIKE, Inc.", "NKE") == ["Nike"] and n("GENERAL MOTORS CO", "GM") == ["General Motors"]
+
+
+def test_companies_are_searched_by_the_names_people_use():
+    n = lambda name, t: posts._names(Target("company", name, ticker=t))
+    assert n("Alphabet Inc.", "GOOGL") == ["Google"] and n("COSTCO WHOLESALE CORP /NEW", "COST") == ["Costco"] and n("Spotify Technology S.A.", "SPOT") == ["Spotify"]
+    assert n("JD.com, Inc.", "JD") == ["JD.com"] and n("TotalEnergies SE", "TTE") == ["TotalEnergies"] and n("Vodafone Group Public Ltd Co", "VOD") == ["Vodafone"]
+    d = lambda name, t: posts.describe(Target("company", name, ticker=t))
+    assert d("Alphabet Inc.", "GOOGL").startswith("Google, the company (Alphabet Inc.") and d("HP INC", "HPQ").startswith("Hp, the")
+
+
+def test_offers_and_adverts_are_not_opinions():
+    made = lambda t: posts.clean([{"source": "Bluesky", "text": t, "who": t, "date": "2026-12-30"}], ["Nike"])
+    assert not made("Free $100 Nike Gift Card offer is live! Do not wait, claim yours here while supplies last")
+    assert not made("Get into the holiday spirit with the latest Nike Christmas Lookbook, perfect for gifting")
+    assert made("I have been really digging these Nike shoes. They make the feet happy.")
 
 
 def test_picture_says_when_there_is_too_little():
@@ -104,10 +119,31 @@ def test_saved_posts(home, monkeypatch):
         documents.add("bad.csv", b"a,b\n1,2\n", "", posts=True)
 
 
-def test_tones_need_quoted_words(monkeypatch):
+def test_a_post_counts_when_both_questions_lean_the_same_way(monkeypatch):
+    def fake(claim, a, b=None):
+        it = iter([({"claim": claim, "view": ""}, dict(zip(("good", "bad", "none"), a)))] + ([({"reaction": ""}, dict(zip(("glad", "upset", "neither"), b)))] if b else []))
+        monkeypatch.setattr(llm, "_sure", lambda *x: next(it))
+        return llm.tones([{"text": "Just picked up new Nike shoes, can't wait"}], "Nike")[0]
+    assert fake("pleased with its shoes", (.9, 0, .1), (.4, 0, .6)) == "positive"       # mild praise counts too
+    assert fake("shoes fell apart", (0, .8, .2), (0, .9, .1)) == "negative"
+    assert fake("shoes fell apart", (0, .6, .4), (0, .2, .8)) == "neutral"
+    assert fake("nothing", (0, .9, .1)) == "neutral"                # it says itself that the post is not about Nike
+    assert fake("moved office", (0, .01, .99)) == "neutral"         # plainly no opinion, so the second question is not asked
+
+
+def test_how_sure_the_ai_is_is_read_from_its_answer(monkeypatch):
+    tok = lambda t, **k: {"token": t, "top_logprobs": [{"token": a, "logprob": llm.math.log(v)} for a, v in k.items()]}
+    out = {"choices": [{"message": {"content": '{"view": "good"}'}, "logprobs": {"content": [tok('{"'), tok("view"), tok('": "'), tok("good", good=.6, bad=.1, none=.1, The=.2), tok('"}')]}}]}
+    monkeypatch.setattr(llm, "available", lambda: True)
+    monkeypatch.setattr(llm.writer, "post", lambda *a, **k: out)
+    said, p = llm._sure("", {}, "view", ["good", "bad", "none"], 9)
+    assert said["view"] == "good" and round(p["good"], 2) == .75 and round(sum(p.values()), 6) == 1
+
+
+def test_posts_about_the_economy_need_quoted_words(monkeypatch):
     def fake(*answers, see="bad"):
         it = iter([view(see), *answers]); monkeypatch.setattr(llm, "chat", lambda *a, **k: next(it))
-        return llm.tones([{"text": "Nike moved its office. Prices are awful."}], "Nike")[0]
+        return llm.tones([{"text": "Nike moved its office. Prices are awful."}], "the US economy", market=True)[0]
     bad, none = ({"refers_to": "Nike", "about": "yes", "says": "", "tone": t} for t in ("bad", "none"))
     worse = lambda q: {"quote": q, "target": "Nike", "effect": "worse"}
     look = lambda w, same: {"words": w, "aimed_at": "Nike" if same else "Adidas", "same": same}

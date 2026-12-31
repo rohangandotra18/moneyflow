@@ -345,3 +345,22 @@ The five filing questions 0.13 still missed had shared causes, not five separate
 - **New holding companies.** A company that has just moved under a new parent (Sysco, December 2026) is read from the record its own notice names, until the new one files results.
 - **Results.** 234 questions on 49 companies: all have the right main figure after fixes. On the first try, 26 of 30 were right on six new companies, then 23 of 25 on five more (three of those 23 counted by hand, because the reference answers were too exact). The first-try figure is the better guide. 274 automated tests pass.
 - **Still open.** The AI can still be wrong or blank. Windows has never been run.
+
+## 26. What changed in version 0.16 (2027-01-01)
+
+- **Posts no longer lean negative.** Praise had to pass three separate checks, so most of it was dropped. The AI now answers two questions, and how sure it is of each is averaged. Measured on 600 posts labelled by hand before seeing the AI's answers:
+
+| | Before | Now |
+|---|---|---|
+| Six companies kept out of tuning: favorable posts found | 2 of 10 | 7 of 10 |
+| Same six: unfavorable posts found | 34 of 50 | 30 of 50 |
+| Four more unseen companies: favorable found | not run | 8 of 12 |
+| Same four: unfavorable found | not run | 19 of 23 |
+
+- **Still weak:** on those ten companies 15 of 25 favorable calls and 49 of 57 unfavorable calls were right. Before, on the first six, 2 of 2 and 34 of 37 were. Posts too unclear to label either way were left out of these counts. An extra question to weed out wrong praise was tried and dropped, because it threw away most real praise.
+- **Search names.** Companies are searched by the names people use. Costco went from 4 usable posts to 301, and Spotify from none to 243.
+- **Faster.** About 25 seconds for 40 posts, down from about 45.
+- Posts about the whole economy keep the older, stricter checks and stay off by default.
+- **Adverts:** gift-card offers, limited-time deals and lookbooks are dropped before judging. The first packaged test had counted two as praise for Nike.
+- **Packaged test:** run from empty without a contact email. Every step finished. The first market report took about 7 minutes, against a little over 3 with an email in 0.15.
+- 278 automated tests pass.

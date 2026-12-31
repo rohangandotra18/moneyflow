@@ -11,7 +11,7 @@ from . import config, db, net
 LIMIT = 48          # posts judged for one report
 ENOUGH = 20         # fewer opinions than this and nothing but the number is shown
 DAYS = 7
-SPAM = re.compile(r"\b(?:back in stock|in stock at|usually gone|sold out at|\d+% off|promo code|use code|coupon|giveaway|sign up now|link in bio|nowplaying|we.re hiring|apply now|price target|buy now|affiliate|#ad)\b", re.I)
+SPAM = re.compile(r"\b(?:back in stock|in stock at|usually gone|sold out at|\d+% off|promo code|use code|coupon|giveaway|sign up now|link in bio|nowplaying|we.re hiring|apply now|price target|buy now|affiliate|#ad|#?now ?streaming|watch ?list|ending explained|new on netflix|invite link|(?:is|are) hiring|this week on|out now on|listen now|we may earn|shariah screening|gift card offer|offer is live|claim (?:yours|your)|(?:while|as long as) (?:supplies|stocks?) lasts?|don.t miss out|limited[- ]time|lookbook|share your result|try it here|perfect for gifting)\b", re.I)
 
 
 def plain(x):
@@ -21,7 +21,7 @@ def plain(x):
 
 
 # Company names that are also ordinary words. BRANDS are known well enough that a capital letter settles it.
-BRANDS = set("adobe amazon apple chevron dell ford honda intel meta oracle shell starbucks target visa".split())
+BRANDS = set("adobe amazon apple chevron dell ford google honda intel meta oracle shell starbucks target visa".split())
 SHARED = set("""affirm alarm assurant ball baxter bill booking brunswick burlington cabot carlisle carnival caterpillar celanese chase coherent cooper corning
 costar crown cummins dana delta discover dover equitable flex fluor fortis fox grab intuit kraft lear lineage lithia lucid lumen mosaic newmarket noble organon polaris
 progressive prudential radian reliance rocket roper ross royal snap snowflake southern southwest spire tapestry teads tenable toast travelers unity viking wise woodward workday zebra""".split())
@@ -146,13 +146,32 @@ def saved(topic):
     return [{"source": "Your saved posts", "text": r["body"], "date": r["added"][:10], "own": True} for r in db.q("SELECT p.body,d.added FROM doc_passage p JOIN doc d ON d.id=p.doc WHERE d.kind='posts' AND d.topic=? ORDER BY p.doc DESC,p.n LIMIT 200", topic)]
 
 
+# What people call a company when its registered name is not what they write.
+CALLED = {k: v.split("|") for k, v in (x.split("=") for x in """GOOGL=Google;GOOG=Google;COST=Costco;DIS=Disney;F=Ford;AMD=AMD;SPOT=Spotify;IBM=IBM;TM=Toyota;HMC=Honda;XOM=Exxon;VZ=Verizon;MCD=McDonald's|McDonalds
+LOW=Lowe's|Lowes;TJX=TJ Maxx;C=Citibank|Citigroup;JPM=JPMorgan|Chase Bank;BAC=Bank of America;COF=Capital One;GE=GE Aerospace;UPS=UPS;DAL=Delta Airlines|Delta Air Lines;SMCI=Supermicro;MU=Micron;TSM=TSMC
+TMUS=T-Mobile;T=AT&T;PG=Procter & Gamble;KO=Coca-Cola|Coca Cola;BMY=Bristol Myers;MRNA=Moderna;HPQ=HP laptop|HP printer;MMM=3M;WBD=Warner Bros;RCL=Royal Caribbean;CMG=Chipotle;KSS=Kohl's|Kohls;SCHW=Charles Schwab
+XYZ=Cash App|Square Inc;BBY=Best Buy;HSY=Hershey's|Hershey;GAP=Old Navy|Gap Inc;GIS=General Mills;ROST=Ross Stores;STLA=Stellantis;BA=Boeing;MAR=Marriott;HLT=Hilton;KHC=Kraft Heinz;NVO=Novo Nordisk;BUD=Anheuser-Busch|Budweiser
+WM=Waste Management;LVS=Las Vegas Sands;RIVN=Rivian;LCID=Lucid Motors;PCG=PG&E;LUV=Southwest Airlines;ALK=Alaska Airlines;PHG=Philips;SHW=Sherwin-Williams|Sherwin Williams;DPZ=Domino's|Dominos Pizza;WEN=Wendy's|Wendys
+BIRK=Birkenstock;LULU=Lululemon;SONY=Sony;TAK=Takeda;MELI=Mercado Libre;LYV=Ticketmaster|Live Nation;EL=Estee Lauder|Estée Lauder;MO=Altria;PM=Philip Morris;GT=Goodyear;TSCO=Tractor Supply;CHTR=Spectrum internet;CMCSA=Comcast|Xfinity
+CRM=Salesforce;NOW=ServiceNow;BRK-B=Berkshire Hathaway;UNH=UnitedHealthcare|UnitedHealth;YUM=Taco Bell|KFC;QSR=Burger King|Tim Hortons;MDLZ=Oreo|Mondelez;ACI=Albertsons|Safeway;NWL=Newell Brands;SNAP=Snapchat;MTCH=Tinder;PINS=Pinterest
+CZR=Caesars;MGM=MGM Resorts;UAL=United Airlines;AAL=American Airlines;JBLU=JetBlue;HD=Home Depot;TGT=Target;SBUX=Starbucks;RDDT=Reddit;EA=Electronic Arts|EA Sports;TTWO=Rockstar Games|Take-Two;RBLX=Roblox""".replace("\n", ";").split(";"))}
+
+
+PARTLY = set("HPQ CHTR XYZ GAP LYV YUM QSR TTWO ROST".split())      # searched by a product or brand, which is not the company's own name
+
+
 def _names(t):
     """What to search for: the name people use, or the stock tag when the name is too ordinary a word."""
     if t.kind != "company":
         from .sources import _phrase
         return [_phrase(t)] if t.kind == "sector" else t.terms[:2]
+    if t.ticker in CALLED:
+        return CALLED[t.ticker]
+    if m := re.fullmatch(r"(\w+) com", t.short):          # JD.com, Trip.com
+        return [m[1] + ".com"]
     n = re.sub(r"\s*\.com\b.*$", "", t.short, flags=re.I).strip(" &,.")
-    cut = re.sub(r"\s+(?:stores|technologies|international|brands|companies|incorporated|com|de|new|platforms|entertainment|systems|interactive|worldwide)$", "", n, flags=re.I).strip(" &,.")
+    n = re.sub(r"(?:\s+(?:[SN] [AV](?: [A-Z]+)*|A S|L ?P|SE|ASA|SPA|SAB DE CV|p l c|(?i:public|limited|aktiengesellschaft|lm telephone)))+$", "", n).strip(" &,.") or n
+    cut = re.sub(r"\s+(?:stores|technology|technologies|motor|wholesale|communications|laboratories|pharmaceuticals?|international|brands|companies|incorporated|com|de|new|platforms|entertainment|systems|interactive|worldwide)$", "", n, flags=re.I).strip(" &,.")
     n = cut if cut.lower() not in HOPELESS and len(cut) > 2 else n
     if " " not in n and (n.lower() in HOPELESS or len(n) < 3):
         return ["$" + t.ticker]
@@ -257,5 +276,7 @@ def mood(names, subject, topic, progress=lambda *_: None, found=None):
 
 def describe(t):
     if t.kind == "company":
-        return f"{t.short.title() if t.short.isupper() else t.short}, the company ({t.name}, stock ticker {t.ticker}, {(t.sector or 'business').lower()})"
+        short = t.short.title() if t.short.isupper() else t.short
+        short = CALLED[t.ticker][0] if t.ticker in CALLED and t.ticker not in PARTLY else short
+        return f"{short}, the company ({t.name}, stock ticker {t.ticker}, {(t.sector or 'business').lower()})"
     return f"{_names(t)[0]}, as an industry" if t.kind == "sector" else f"{t.name}, the technology"
