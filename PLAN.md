@@ -364,3 +364,22 @@ The five filing questions 0.13 still missed had shared causes, not five separate
 - **Adverts:** gift-card offers, limited-time deals and lookbooks are dropped before judging. The first packaged test had counted two as praise for Nike.
 - **Packaged test:** run from empty without a contact email. Every step finished. The first market report took about 7 minutes, against a little over 3 with an email in 0.15.
 - 278 automated tests pass.
+
+## 27. What changed in version 0.17 (2027-01-01)
+
+- **Fewer wrong favorable calls.** Most were adverts, "5 best" lists or launch news. An upbeat post now counts only if the writer speaks for themselves, or if it reports that the company did well (a record, an award, higher sales).
+- **Measured on 814 posts about 14 companies not used for tuning.** Every favorable call by either version was mixed with 110 other posts and labelled by hand without seeing the verdicts:
+
+| | 0.16 | 0.17 |
+|---|---|---|
+| Wrong favorable calls | 39 | 14 |
+| Right favorable calls | 27 | 19 |
+| Unclear, left out | 20 | 11 |
+| Share of all praise found (rough estimate) | 45% | 30% |
+
+- **The cost:** more praise is missed, so the counts lean somewhat negative. The app now says so beside the counts.
+- **Names that are not the company:** Derek Lowe, Steve Marriott, Trixie Mattel and chipotle peppers no longer count as Lowe's, Marriott, Mattel and Chipotle. This came after the measurement above, so its effect on new posts is not measured.
+- A further question, asking what the praise was about, was tried and dropped. It gave the same answer for every post.
+- One cut-off answer from the AI no longer stops the whole reading. Amazon is always searched as "Amazon".
+- **Packaged test:** run from empty without a contact email. Every step finished. The first market report took about 7 minutes. Reading 96 posts each, Disney came out 3 favorable and 20 unfavorable, Nike 7 and 25. No adverts were among the favorable examples shown.
+- 282 automated tests pass.

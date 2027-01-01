@@ -131,6 +131,43 @@ def test_a_post_counts_when_both_questions_lean_the_same_way(monkeypatch):
     assert fake("moved office", (0, .01, .99)) == "neutral"         # plainly no opinion, so the second question is not asked
 
 
+def test_upbeat_adverts_and_launch_news_are_not_praise(monkeypatch):
+    def sure(kind):
+        def f(prompt, schema, field, options, n):
+            return {"view": ({"claim": "praised"}, {"good": 1, "bad": 0, "none": 0}), "reaction": ({}, {"glad": 1, "upset": 0, "neither": 0}),
+                    "kind": ({}, {k: float(k == kind) for k in options})}[field]
+        return f
+    monkeypatch.setattr(llm, "_sure", sure("advert"))
+    assert llm._lean("7 best kettles for small kitchens, Acme on top", "Acme") == "neutral"
+    assert llm._lean("I love this Acme kettle", "Acme") == "positive"                   # a person speaking is not asked about
+    monkeypatch.setattr(llm, "_sure", sure("good news"))
+    assert llm._lean("Acme came first in the reliability survey", "Acme") == "positive"
+
+
+def test_people_and_peppers_are_not_companies():
+    for t, w in (("Steve Marriott sang on a great song", "Marriott"), ("I love seeing Trixie Mattel learning things", "Mattel"), ("Derek Lowe's pieces are of high quality", "Lowe's"),
+                 ("Chipotle bacon cooks crisp with smoky heat", "Chipotle"), ("bought a chipotle and honey sausage roll", "Chipotle")):
+        assert posts.wrong_sense(t, w), t
+    for t, w in (("Think I met a Gen Z at Chipotle today", "Chipotle"), ("Chipotle sounds like a great choice", "Chipotle"), ("Biggie was not a Chipotle guy", "Chipotle"), ("Chipotle and General Mills too", "Chipotle"), ("Lowe's staff talk to you like people", "Lowe's"), ("Staying at a Marriott next week", "Marriott")):
+        assert not posts.wrong_sense(t, w), t
+
+
+def test_who_speaks_for_themselves():
+    for t in ("I love it", "i use it daily", "I’ve had mine for years", "Just picked up some Acme shoes", "Thank you Acme"):
+        assert llm.VOICE.search(t), t
+    for t in ("Our new range is here", "Tell us what you think", "Acme AI wins", "World War I. Acme", "Some time ago", "Acme I.T. team"):
+        assert not llm.VOICE.search(t), t
+
+
+def test_one_answer_cut_short_does_not_stop_the_reading(monkeypatch):
+    def lean(text, subject):
+        if "bad" in text:
+            raise ValueError("cut short")
+        return "positive"
+    monkeypatch.setattr(llm, "_lean", lean)
+    assert llm.tones([{"text": "fine"}, {"text": "bad"}, {"text": "fine"}], "Acme") == ["positive", "neutral", "positive"]
+
+
 def test_how_sure_the_ai_is_is_read_from_its_answer(monkeypatch):
     tok = lambda t, **k: {"token": t, "top_logprobs": [{"token": a, "logprob": llm.math.log(v)} for a, v in k.items()]}
     out = {"choices": [{"message": {"content": '{"view": "good"}'}, "logprobs": {"content": [tok('{"'), tok("view"), tok('": "'), tok("good", good=.6, bad=.1, none=.1, The=.2), tok('"}')]}}]}

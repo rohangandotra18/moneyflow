@@ -100,7 +100,7 @@ def mood_line(m, name):
     n = m["positive"] + m["negative"]
     if "share" not in m:
         return []
-    return [(f"In a sample of {m['read']} public posts, {n} gave an opinion of {name}: {m['positive']} favorable and {m['negative']} unfavorable. They came from {where}, whose users are not a cross-section of the public or of investors. The built-in AI misjudges some posts, favorable ones more often, so treat the counts as a rough guide.", 0)]
+    return [(f"In a sample of {m['read']} public posts, {n} gave an opinion of {name}: {m['positive']} favorable and {m['negative']} unfavorable. They came from {where}, whose users are not a cross-section of the public or of investors. The built-in AI misjudges some posts and misses more praise than complaints, so treat the counts as a rough guide.", 0)]
 
 
 def _readings(rs, limit=5):

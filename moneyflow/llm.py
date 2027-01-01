@@ -1369,6 +1369,26 @@ glad: a customer likes, enjoys or recommends what the SUBJECT makes or does, or 
 upset: the post complains about, mocks, blames or distrusts the SUBJECT, prefers a rival, or reports trouble for it.
 neither: the post is not really about the SUBJECT, or only states a fact, asks something, lists or sells something, or criticises somebody else.
 Most posts are neither."""
+PRAISE = """A post about the SUBJECT uses upbeat words, but nobody in it speaks from their own experience. Decide what it is.
+good news: it reports that the SUBJECT is doing well or doing right by people: a record, an award, a top ranking, strong sales or shares, a hit, happier customers, lower prices across its range, a safer or more reliable product, or a plain statement that it is good.
+announcement: it says what the SUBJECT released, plans, tests, may bring back, asked or changed, without saying that this turned out well.
+advert: it wants readers to buy, click, play, watch, join or compare. Deals, discounts, offers, guides, tips, lists of best picks, event publicity, somebody's own product.
+other: the upbeat words are about somebody or something else.
+
+Examples with SUBJECT Acme:
+"Acme came first in this year's reliability survey, ahead of Borel" -> good news
+"Acme sales pass $5 billion for the first time" -> good news
+"Acme cuts the price of milk and bread in all its shops" -> good news
+"Acme kettles are simple, cheap and last for decades" -> good news
+"Acme kettle drops to $19, its lowest price yet. Full review on our site" -> advert
+"7 best kettles for small kitchens: Acme, Borel and more" -> advert
+"Acme shows how a small shop can become a famous brand! #branding" -> advert
+"Acme's glass kettle could return next spring" -> announcement
+"Acme's new kettle boils in 40 seconds, the firm says" -> announcement
+"Acme lets travelers change bookings free because of the storm" -> announcement
+"Our choir's new album is on Acme" -> other"""
+# Signs that the writer speaks for themselves. "We" and "our" are left out because shops and brands write that way.
+VOICE = re.compile(r"(?<![\w.])(?:I|I['’](?:m|ve|d|ll))(?![\w.])|(?<![\w.&])i(?![\w.&])|(?<!\w)(?i:my|me|mine|imo|imho|thank you|thanks to|loved|just (?:picked|wrapped|got|bought|finished|tried)|finally got)(?!\w)")
 
 
 def _sure(prompt, schema, field, options, max_tokens):
@@ -1399,9 +1419,17 @@ def _lean(text, subject):
     said, a = _sure(CLAIM + data, {"type": "object", "properties": {"claim": {"type": "string", "maxLength": 110}, "view": {"enum": ["good", "bad", "none"]}}, "required": ["claim", "view"]}, "view", ["good", "bad", "none"], 80)
     if re.match(r"\W*(?:nothing|none)\b", said["claim"], re.I) or max(a["good"], a["bad"]) < .02:
         return "neutral"                                       # by its own account the post says nothing about the subject
-    b = _sure(REACT + data, {"type": "object", "properties": {"reaction": {"enum": ["glad", "upset", "neither"]}}, "required": ["reaction"]}, "reaction", ["glad", "upset", "neither"], 20)[1]
+    b = _sure(REACT + data, {"type": "object", "properties": {"reaction": {"enum": ["glad", "upset", "neither"]}}, "required": ["reaction"]}, "reaction", ["glad", "upset", "neither"], 60)[1]
     good, bad = (a["good"] + b["glad"]) / 2, (a["bad"] + b["upset"]) / 2
-    return "positive" if good >= SURE and good > bad else "negative" if bad >= SURE and bad > good else "neutral"
+    if good >= SURE and good > bad:
+        return "positive" if VOICE.search(text) or _good_news(data) else "neutral"
+    return "negative" if bad >= SURE and bad > good else "neutral"
+
+
+def _good_news(data):
+    """Adverts, guides and launch news sound upbeat. Where nobody speaks for themselves, the post must report that the subject did well."""
+    kinds = ["good news", "announcement", "advert", "other"]
+    return _sure(PRAISE + data, {"type": "object", "properties": {"kind": {"enum": kinds}}, "required": ["kind"]}, "kind", kinds, 60)[1]["good news"] >= SURE
 
 
 SURE = .5
@@ -1417,7 +1445,10 @@ def tones(posts, subject, progress=lambda *_: None, market=False):
             k = _view(p["text"], subject, market)
             k = k if k in op and first(p) == k else "neutral"
         else:
-            k = _lean(p["text"], subject)
+            try:
+                k = _lean(p["text"], subject)
+            except ValueError:                 # an answer cut short; one post must not cost the whole reading
+                k = "neutral"
         done.append(1)
         progress(len(done), len(posts), "")
         return k

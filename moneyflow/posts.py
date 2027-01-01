@@ -30,6 +30,10 @@ republic restaurant rum sea sherwin service square trip united us waste""".split
 SENSE = {"visa": re.compile(r"\bvisas\b|\bvisa[- ](?:waiver|free|applica\w*|holder|requirement|refus\w*|sponsor\w*|rules?|process\w*|status|interview|fees?|run|on arrival|overstay|level|settlement)|\b(?:work|worker|tourist|student|entry|travel|entrepreneur|spouse|transit|schengen|h-?1b|h-?2a|\w+ese|\w+ish|japan|uk|us|a|the|my|your|his|her|their|without|get|need|no) visa\b", re.I),
          "ford": re.compile(r"\b(?:doug|john|henry|harrison|tom|betty|gerald|rob|glenn|and) ford\b|\bford (?:field|madox|foundation)\b", re.I),
          "uber": re.compile(r"\buber-\w|\buber (?:cool|rich|cute|cynical|smart|wealthy|nerd\w*|fan)\b", re.I),
+         "chipotle": re.compile(r"\ba chipotle\b|(?i:\bchipotle[- ](?:pepper|powder|bacon|salsa|mayo|aioli|cheddar|sauce|chicken|peach|bbq|lime|honey|crema|ranch|onion|chickpea|chili|chile|adobo|paste|cream|butter|black|sweet|spice|seasoning|in adobo)|\b(?:bbq|smoky|smoked|honey|lime|with|paprika|sweet potatoes,) chipotle\b)"),
+         "marriott": re.compile(r"\b(?:steve|stevie) marriott\b", re.I),
+         "mattel": re.compile(r"\btrixie\b", re.I),
+         "lowe's": re.compile(r"\b(?:derek|rob|nick|zane|chris) lowe\b", re.I),
          "stock market": re.compile(r"\b(?:shariah|halal|course|webinar)\b|shares? (?:crash|slide|jump|surge|plunge)", re.I),
          "the economy": re.compile(r"\b(?:space|attention|creator|gig|token) economy\b", re.I),
          "nuclear power": re.compile(r"\b(?:a|an|another|other|global|rival|major|any|only|every|as|actual|armed|declared) nuclear power\b(?! (?:plant|station|reactor|unit|facilit|project|program|compan|industr|generat|sector|expan|boom|advocate|fan|is))|\bnuclear powers\b", re.I)}
@@ -147,7 +151,7 @@ def saved(topic):
 
 
 # What people call a company when its registered name is not what they write.
-CALLED = {k: v.split("|") for k, v in (x.split("=") for x in """GOOGL=Google;GOOG=Google;COST=Costco;DIS=Disney;F=Ford;AMD=AMD;SPOT=Spotify;IBM=IBM;TM=Toyota;HMC=Honda;XOM=Exxon;VZ=Verizon;MCD=McDonald's|McDonalds
+CALLED = {k: v.split("|") for k, v in (x.split("=") for x in """AMZN=Amazon;GOOGL=Google;GOOG=Google;COST=Costco;DIS=Disney;F=Ford;AMD=AMD;SPOT=Spotify;IBM=IBM;TM=Toyota;HMC=Honda;XOM=Exxon;VZ=Verizon;MCD=McDonald's|McDonalds
 LOW=Lowe's|Lowes;TJX=TJ Maxx;C=Citibank|Citigroup;JPM=JPMorgan|Chase Bank;BAC=Bank of America;COF=Capital One;GE=GE Aerospace;UPS=UPS;DAL=Delta Airlines|Delta Air Lines;SMCI=Supermicro;MU=Micron;TSM=TSMC
 TMUS=T-Mobile;T=AT&T;PG=Procter & Gamble;KO=Coca-Cola|Coca Cola;BMY=Bristol Myers;MRNA=Moderna;HPQ=HP laptop|HP printer;MMM=3M;WBD=Warner Bros;RCL=Royal Caribbean;CMG=Chipotle;KSS=Kohl's|Kohls;SCHW=Charles Schwab
 XYZ=Cash App|Square Inc;BBY=Best Buy;HSY=Hershey's|Hershey;GAP=Old Navy|Gap Inc;GIS=General Mills;ROST=Ross Stores;STLA=Stellantis;BA=Boeing;MAR=Marriott;HLT=Hilton;KHC=Kraft Heinz;NVO=Novo Nordisk;BUD=Anheuser-Busch|Budweiser
